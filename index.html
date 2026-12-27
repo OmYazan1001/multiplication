@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>نجوم جدول الضرب</title>
+<meta name="claude:search" content="مسابقة جدول الضرب للأطفال، من ٢ إلى ٥ أو من ٦ إلى ٩. يكتب اللاعب اسمه ويجيب على أسئلة مرتبة عشوائياً مع مؤقت، ثم تظهر نتيجته. سماء ليلية ونجوم.">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#1d2463;--card:#2b347f;--text:#fff;--star:#ffd23f;--ok:#4ee0a0;--bad:#ff7b8a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:'Baloo Bhaijaan 2',Tahoma,sans-serif;text-align:center}
+main{max-width:420px;margin:auto;padding:16px}
+h1{color:var(--star);font-size:2rem;margin:24px 0 8px}
+input{width:100%;font:inherit;font-size:1.3rem;text-align:center;padding:10px;border-radius:14px;border:0;margin:12px 0;background:#fff;color:#1d2463}
+button{font:inherit;font-size:1.5rem;font-weight:800;border:0;border-radius:14px;padding:8px;background:var(--card);color:var(--text);cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:3px solid var(--star)}
+.main{background:var(--star);color:#1d2463;width:100%}
+.hide{display:none}
+.bar{display:flex;justify-content:space-between;font-size:1.1rem}
+#q{font-size:3.6rem;font-weight:800;direction:rtl}
+#ans{font-size:2rem}
+#msg{font-size:1.3rem;min-height:2.2em;margin:4px}
+.go{margin-top:10px}
+.fx{position:fixed;top:45%;left:50%;font-size:2rem;pointer-events:none;animation:fly .9s ease-out forwards}
+@keyframes fly{to{transform:translate(var(--x),var(--y)) rotate(360deg);opacity:0}}
+.sad{animation:shake .4s 2}
+@keyframes shake{25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
+#wrong{list-style:none;padding:0;font-size:1.2rem}
+</style>
+</head>
+<body>
+<main>
+<section id="start">
+  <h1>⭐ نجوم جدول الضرب ⭐</h1>
+  <p>اكتب اسمك واختر المسابقة. كل مسابقة ٢٦ سؤال.</p>
+  <input id="name" placeholder="اسمك" maxlength="20">
+  <button class="main go" id="low">جداول من ٢ إلى ٥</button>
+  <button class="main go" id="high">جداول من ٦ إلى ٩</button>
+</section>
+<section id="game" class="hide">
+  <div class="bar"><span id="num"></span><span id="time"></span><span id="score"></span></div>
+  <div id="q"></div>
+  <input id="ans" inputmode="numeric" autocomplete="off" placeholder="اكتب الجواب" aria-label="الجواب">
+  <p id="msg" aria-live="polite"></p>
+  <button class="main go" id="mic">🎤 جاوب بصوتك</button>
+  <p id="heard"></p>
+  <button class="main" id="ok">تأكيد</button>
+</section>
+<section id="end" class="hide">
+  <h1 id="title"></h1>
+  <p id="result" style="font-size:1.4rem"></p>
+  <ul id="wrong"></ul>
+  <button class="main" id="again">العب مرة ثانية</button>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let list,i,score,busy,t0,timer,wrong;
+const ar=v=>String(v).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
+let ac;
+function sound(ok){
+  try{
+    ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();
+    (ok?[523,659,784,1047]:[330,247,175]).forEach((f,k)=>{
+      const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+k*(ok?.1:.22);
+      o.type=ok?'triangle':'sawtooth';o.frequency.value=f;
+      g.gain.setValueAtTime(ok?.25:.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.25);
+      o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+.26);
+    });
+  }catch(e){}
+}
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let voice=false,rec=null;
+const U=['احد','اثن','ثلاث','اربع','خمس','ست','سبع','ثمان','تسع'];
+function toNum(text){
+  const t=text.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[\u064B-\u0652]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ت(?=ل|م)/g,'ث');
+  const m=t.match(/\d+/g);if(m)return +m[m.length-1];
+  let n=0,found=false;
+  for(let w of t.split(/\s+/)){
+    if(w.length>3&&w[0]==='و'&&w!=='واحد')w=w.slice(1);
+    let v=0;
+    const ten=w.match(/^(.+)(ين|ون)$/),teen=w.match(/^(.+?)[طت]?[اع]?عشر?$/);
+    if(w==='عشر'||w==='عشره')v=10;
+    else if(w==='عشرين'||w==='عشرون')v=20;
+    else if(ten&&U.indexOf(ten[1])>1)v=(U.indexOf(ten[1])+1)*10;
+    else if(teen){const x=teen[1];const k=[/^(احد|حد|اد)/,/^(اثن|طن|اطن)/,/^ثل/,/^ار/,/^خم/,/^(ست|سط|س$)/,/^سب/,/^ثم/,/^تس/].findIndex(r=>r.test(x));if(k>=0)v=11+k}
+    else if(w==='واحد')v=1;
+    else if(/^(اثنين|اثنان|اثنا|اثني)$/.test(w))v=2;
+    else{const k=U.indexOf(w.replace(/(ه|يه)$/,''));if(k>1)v=k+1;else if(w==='ثماني'||w==='ثمانيه')v=8}
+    if(v){n+=v;found=true}
+  }
+  return found?n:null;
+}
+let mark=0,wait;
+function stopRec(){clearTimeout(wait);if(rec){const r=rec;rec=null;r.abort()}}
+function off(m){voice=false;stopRec();$('mic').textContent='🎤 جاوب بصوتك';$('heard').textContent=m||''}
+function listen(){
+  if(!voice||rec)return;
+  mark=0;
+  const r=rec=new SR();r.lang='ar-SA';r.interimResults=true;r.continuous=true;
+  r.onresult=e=>{
+    if(rec!==r)return;
+    clearTimeout(wait);
+    const all=Array.from(e.results),full=all.map(x=>x[0].transcript).join(' ');
+    if(busy){mark=full.length;return}
+    const res=all[all.length-1],said=full.slice(mark).trim(),n=toNum(said);
+    $('heard').textContent='سمعت: '+said;
+    if(n===null)return;
+    const take=()=>{if(busy)return;mark=full.length;$('ans').value=ar(n);check()};
+    if(res.isFinal||n===list[i][0]*list[i][1])take();else wait=setTimeout(take,1200);
+  };
+  r.onerror=e=>{if(rec===r&&['not-allowed','audio-capture','service-not-allowed','network','language-not-supported'].includes(e.error))off('الصوت غير متاح هنا، افتح الرابط في كروم أو سفاري، أو اكتب الجواب.')};
+  r.onend=()=>{if(rec===r){rec=null;setTimeout(listen,200)}};
+  try{r.start()}catch(e){off('اضغط المايك مرة ثانية.')}
+}
+const show=id=>['start','game','end'].forEach(s=>$(s).classList.toggle('hide',s!==id));
+const clock=()=>{const s=Math.floor((Date.now()-t0)/1000);return ar(Math.floor(s/60)+':'+String(s%60).padStart(2,'0'))};
+
+function start(from,to){
+  if(!$('name').value.trim()){$('name').placeholder='اكتب اسمك أول 😊';$('name').focus();return}
+  list=[];
+  for(let a=from;a<=to;a++)for(let b=2;b<=9;b++)if(!(b>=from&&b<a))list.push([a,b]);
+  for(let k=list.length-1;k>0;k--){const r=Math.floor(Math.random()*(k+1));[list[k],list[r]]=[list[r],list[k]]}
+  i=score=0;wrong=[];t0=Date.now();
+  clearInterval(timer);
+  const tick=()=>$('time').textContent='⏱ '+clock();
+  tick();timer=setInterval(tick,500);
+  voice=!!SR;
+  if(voice){$('mic').textContent='⏹ إيقاف الصوت';$('name').blur()}
+  show('game');ask();
+}
+function ask(){
+  busy=false;
+  $('ans').value='';$('msg').textContent='';$('heard').textContent='';
+  if(voice)listen();else $('ans').focus();
+  $('q').textContent=ar(list[i][0]+' × '+list[i][1]);
+  $('num').textContent='سؤال '+ar(i+1)+' من '+ar(list.length);
+  $('score').textContent='⭐ '+ar(score);
+}
+function burst(e,n){
+  for(let k=0;k<n;k++){
+    const s=document.createElement('span');s.className='fx';s.textContent=e;
+    s.style.setProperty('--x',(Math.random()*360-180)+'px');
+    s.style.setProperty('--y',(Math.random()*500-250)+'px');
+    document.body.appendChild(s);setTimeout(()=>s.remove(),900);
+  }
+}
+function check(){
+  const typed=toNum($('ans').value.trim());
+  if(busy||typed===null)return;
+  busy=true;clearTimeout(wait);
+  const [a,b]=list[i],right=a*b,ok=+typed===right;
+  sound(ok);
+  if(ok){score++;$('msg').textContent='🌟 أحسنت! إجابة صحيحة';$('msg').style.color='var(--ok)';burst('⭐',24)}
+  else{
+    wrong.push(ar(a+' × '+b+' = '+right));
+    $('msg').textContent='😢 للأسف! الصحيح '+ar(right);$('msg').style.color='var(--bad)';
+    burst('😢',8);
+    $('game').classList.add('sad');
+  }
+  $('score').textContent='⭐ '+ar(score);
+  setTimeout(()=>{$('game').classList.remove('sad');++i<list.length?ask():finish()},ok?900:1800);
+}
+function finish(){
+  clearInterval(timer);off();
+  const pct=Math.round(score/list.length*100);
+  $('title').textContent=(pct>=90?'🏆 بطل يا ':pct>=60?'👏 ممتاز يا ':'💪 حاول مرة ثانية يا ')+$('name').value.trim();
+  $('result').innerHTML='صح: '+ar(score)+' ✅<br>غلط: '+ar(wrong.length)+' ❌<br>النسبة: '+ar(pct)+'٪<br>الوقت: '+clock()+' ⏱';
+  $('wrong').innerHTML=wrong.length?'<li>راجع هذي:</li>'+wrong.map(w=>'<li dir="rtl">'+w+'</li>').join(''):'';
+  show('end');if(pct>=60)burst('⭐',40);
+}
+$('ans').oninput=e=>{e.target.value=ar(e.target.value)};
+$('ans').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();check()}};
+$('ok').onpointerdown=e=>e.preventDefault();
+$('ok').onclick=check;
+$('mic').hidden=!SR;
+$('mic').onclick=()=>{if(voice){off();return}voice=true;$('mic').textContent='⏹ إيقاف الصوت';$('ans').blur();listen()};
+$('low').onclick=()=>start(2,5);
+$('high').onclick=()=>start(6,9);
+$('again').onclick=()=>show('start');
+</script>
+</body>
+</html>
