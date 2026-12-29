@@ -114,6 +114,20 @@ function listen(){
   r.onend=()=>{if(rec===r){rec=null;setTimeout(listen,200)}};
   try{r.start()}catch(e){off('اضغط المايك مرة ثانية.')}
 }
+const NW=['','','اثنين','ثلاثة','أربعة','خمسة','ستة','سبعة','ثمانية','تسعة'];
+function say(a,b){
+  if(!window.speechSynthesis)return;
+  const q=i;busy=true;
+  const done=()=>{clearTimeout(t);setTimeout(()=>{if(i===q&&u===current)busy=false},150)};
+  const u=current=new SpeechSynthesisUtterance(NW[a]+' ضَرْب '+NW[b]);
+  u.lang='ar-SA';u.rate=1.15;u.volume=1;
+  const vs=speechSynthesis.getVoices().filter(v=>v.lang.startsWith('ar'));
+  const best=vs.find(v=>/enhanced|premium|natural|محسن/i.test(v.name+v.voiceURI))||vs.find(v=>v.lang==='ar-SA')||vs[0];
+  if(best)u.voice=best;u.onend=u.onerror=done;
+  const t=setTimeout(done,3500);
+  speechSynthesis.cancel();speechSynthesis.speak(u);
+}
+let current;
 const show=id=>['start','game','end'].forEach(s=>$(s).classList.toggle('hide',s!==id));
 const clock=()=>{const s=Math.floor((Date.now()-t0)/1000);return ar(Math.floor(s/60)+':'+String(s%60).padStart(2,'0'))};
 
@@ -134,6 +148,7 @@ function ask(){
   busy=false;
   $('ans').value='';$('msg').textContent='';$('heard').textContent='';
   if(voice)listen();else $('ans').focus();
+  say(list[i][0],list[i][1]);
   $('q').textContent=ar(list[i][0]+' × '+list[i][1]);
   $('num').textContent='سؤال '+ar(i+1)+' من '+ar(list.length);
   $('score').textContent='⭐ '+ar(score);
