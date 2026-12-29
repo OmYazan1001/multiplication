@@ -45,6 +45,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--star)}
   <p id="msg" aria-live="polite"></p>
   <button class="main go" id="mic">🎤 جاوب بصوتك</button>
   <p id="heard"></p>
+  <p>👆 ما سمعك؟ المس السؤال</p>
   <button class="main" id="ok">تأكيد</button>
 </section>
 <section id="end" class="hide">
@@ -191,6 +192,11 @@ $('ok').onpointerdown=e=>e.preventDefault();
 $('ok').onclick=check;
 $('mic').hidden=!SR;
 $('mic').onclick=()=>{if(voice){off();return}voice=true;$('mic').textContent='⏹ إيقاف الصوت';$('ans').blur();listen()};
+$('q').onclick=()=>{
+  if(!SR)return;
+  stopRec();voice=true;$('mic').textContent='⏹ إيقاف الصوت';$('heard').textContent='🎤 أسمعك، قل الجواب';
+  listen();
+};
 $('low').onclick=()=>start(2,5);
 $('high').onclick=()=>start(6,9);
 $('again').onclick=()=>show('start');
